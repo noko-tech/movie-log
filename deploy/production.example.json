@@ -1,0 +1,7 @@
+{
+  "environment": "PRODUCTION",
+  "site_url": "https://noko-tech.github.io/movie-log/",
+  "supabase_url": "https://saxbjwyjwshpsiiamoes.supabase.co",
+  "confirmed_project_ref": "saxbjwyjwshpsiiamoes",
+  "supabase_publishable_key": ""
+}

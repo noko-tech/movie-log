@@ -8,6 +8,12 @@
 *.env.*
 .envrc
 
+# User-entered STAGING public connection settings (example stays tracked)
+/deploy/staging.local.json
+
+# Manually confirmed production public connection settings (never auto-inferred)
+/deploy/production.local.json
+
 # Supabase CLI temporary files
 /supabase/.temp/
 
@@ -40,3 +46,10 @@ logs/
 *.bundle
 *.sparsebundle
 *.sparseimage
+# Supabase local working files
+supabase/.branches/
+supabase/snippets/
+# Local SQL backup files
+supabase/movie_log_create_function.sql
+supabase/movie_log_update_function.sql
+supabase/movie_log_delete_function.sql
