@@ -22,7 +22,8 @@
       href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap"
       rel="stylesheet"
     />
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind 3.4.17 license: assets/tailwind-LICENSE.txt -->
+    <script src="assets/tailwind-3.4.17.js" integrity="sha384-igm5BeiBt36UU4gqwWS7imYmelpTsZlQ45FZf+XBn9MuJbn4nQr7yx1yFydocC/K" crossorigin="anonymous"></script>
     <style>
       :root {
         --primary: #34332f;
@@ -2475,7 +2476,7 @@
         pointer-events: none;
         background-image:
           linear-gradient(#e2e5e1, #e2e5e1),
-          url("assets/paper-natural-1920.png");
+          url("assets/paper-natural-1920.webp");
         background-size: auto;
         background-position: center top;
         background-repeat: repeat;
@@ -3912,6 +3913,10 @@
       #listView .account-menu-submenu[hidden] {
         display: none;
       }
+      #listView .movie-card:focus-visible {
+        outline: 3px solid var(--top-ui-ink);
+        outline-offset: 3px;
+      }
       #listView .account-menu-item {
         position: relative;
       }
@@ -4617,7 +4622,7 @@
       /* 原寸の切り出しを合成した紙。色調整は背面の画像レイヤーだけで行う。 */
       #listView[data-paper-tone] {
         --top-paper-texture: none;
-        --top-paper-grain-image: url("assets/paper-natural-1920.png");
+        --top-paper-grain-image: url("assets/paper-natural-1920.webp");
         --top-paper-grain-opacity: 1;
         --top-paper-grain-size: auto;
         --paper-tone-tint: transparent;
@@ -5229,7 +5234,7 @@
         pointer-events: none;
         background-image:
           linear-gradient(#e2e5e1, #e2e5e1),
-          url("assets/paper-natural-1920.png");
+          url("assets/paper-natural-1920.webp");
         background-size: auto;
         background-position: center top;
         background-repeat: repeat;
@@ -6312,7 +6317,7 @@
           background-image:
             linear-gradient(rgba(0, 0, 0, 0.09), rgba(0, 0, 0, 0.09)),
             linear-gradient(#e2e5e1, #e2e5e1),
-            url("assets/paper-natural-1920.png");
+            url("assets/paper-natural-1920.webp");
           background-size: auto;
           background-position: center top;
           background-repeat: repeat;
@@ -8273,9 +8278,7 @@
       <main class="max-w-lg desktop-form-wide mx-auto px-4 py-6 space-y-5">
         <!-- タイトル + ポスター取得 -->
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1"
-            >タイトル</label
-          >
+          <label for="titleInput" class="block text-sm font-medium text-slate-700 mb-1">タイトル</label>
           <div class="flex gap-2 relative">
             <div class="flex-1 relative min-w-0">
               <input
@@ -8313,9 +8316,7 @@
 
         <!-- あらすじ（プレビューのすぐ下） -->
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1"
-            >あらすじ</label
-          >
+          <label for="synopsisInput" class="block text-sm font-medium text-slate-700 mb-1">あらすじ</label>
           <textarea
             id="synopsisInput"
             rows="4"
@@ -8326,9 +8327,7 @@
 
         <!-- サムネイルURL -->
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1"
-            >サムネイル画像URL</label
-          >
+          <label for="thumbnailInput" class="block text-sm font-medium text-slate-700 mb-1">サムネイル画像URL</label>
           <input
             id="thumbnailInput"
             type="text"
@@ -8360,9 +8359,7 @@
             </div>
 
             <div class="text-center">
-              <label class="block text-sm font-medium text-slate-700 mb-1"
-                >お気に入り</label
-              >
+              <label for="favoriteInputBtn" class="block text-sm font-medium text-slate-700 mb-1">お気に入り</label>
               <button
                 id="favoriteInputBtn"
                 type="button"
@@ -8378,9 +8375,7 @@
 
           <!-- 視聴ステータス -->
           <div class="desktop-status-compact">
-            <label class="block text-sm font-medium text-slate-700 mb-1"
-              >視聴ステータス</label
-            >
+            <label for="statusInput" class="block text-sm font-medium text-slate-700 mb-1">視聴ステータス</label>
             <select
               id="statusInput"
               class="w-full border border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-slate-400 bg-white"
@@ -8504,9 +8499,7 @@
         <div class="desktop-three-cols">
           <!-- 公開年 -->
           <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1"
-              >公開年</label
-            >
+            <label for="yearInput" class="block text-sm font-medium text-slate-700 mb-1">公開年</label>
             <select
               id="yearInput"
               class="w-full border border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-slate-400 bg-white"
@@ -8517,9 +8510,7 @@
 
           <!-- 上映時間 -->
           <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1"
-              >上映時間（分）</label
-            >
+            <label for="runtimeInput" class="block text-sm font-medium text-slate-700 mb-1">上映時間（分）</label>
             <input
               id="runtimeInput"
               type="text"
@@ -8533,9 +8524,7 @@
 
           <!-- 制作国 -->
           <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1"
-              >制作国</label
-            >
+            <label for="countryInput" class="block text-sm font-medium text-slate-700 mb-1">制作国</label>
             <input
               id="countryInput"
               type="text"
@@ -8547,9 +8536,7 @@
 
         <!-- 監督 -->
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1"
-            >監督</label
-          >
+          <label for="directorInput" class="block text-sm font-medium text-slate-700 mb-1">監督</label>
           <input
             id="directorInput"
             type="text"
@@ -8560,9 +8547,7 @@
 
         <!-- 脚本 -->
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1"
-            >脚本</label
-          >
+          <label for="writerInput" class="block text-sm font-medium text-slate-700 mb-1">脚本</label>
           <input
             id="writerInput"
             type="text"
@@ -8573,9 +8558,7 @@
 
         <!-- キャスト -->
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1"
-            >キャスト</label
-          >
+          <label for="castInput" class="block text-sm font-medium text-slate-700 mb-1">キャスト</label>
           <textarea
             id="castInput"
             rows="1"
@@ -8587,9 +8570,7 @@
         <!-- シリーズ -->
         <div class="grid grid-cols-[minmax(0,1fr)_7rem] desktop-series gap-3">
           <div class="min-w-0 relative">
-            <label class="block text-sm font-medium text-slate-700 mb-1"
-              >シリーズ名</label
-            >
+            <label for="seriesNameInput" class="block text-sm font-medium text-slate-700 mb-1">シリーズ名</label>
             <input
               id="seriesNameInput"
               type="text"
@@ -8603,9 +8584,7 @@
             ></div>
           </div>
           <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1"
-              >公開順</label
-            >
+            <label for="seriesOrderInput" class="block text-sm font-medium text-slate-700 mb-1">公開順</label>
             <input
               id="seriesOrderInput"
               type="number"
@@ -8620,9 +8599,7 @@
 
         <!-- 視聴日 -->
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1"
-            >視聴日</label
-          >
+          <label for="watchDateInput" class="block text-sm font-medium text-slate-700 mb-1">視聴日</label>
           <div
             class="desktop-watch-date relative w-full min-w-0 box-border border border-gray-300 rounded-xl bg-white focus-within:ring-2 focus-within:ring-slate-400"
           >
@@ -8642,9 +8619,7 @@
 
         <!-- メモ -->
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1"
-            >メモ</label
-          >
+          <label for="commentInput" class="block text-sm font-medium text-slate-700 mb-1">メモ</label>
           <textarea
             id="commentInput"
             rows="4"
@@ -8805,6 +8780,14 @@
         clearFormSaveFeedback();
       }
 
+      function browserStorageAvailable() {
+        try {
+          localStorage.getItem("movieLog_sort");
+          sessionStorage.getItem("movieLog_privacy_logout_v1");
+          return true;
+        } catch (_) { return false; }
+      }
+
       // TMDbはSupabase Edge Function経由で取得
       const TMDB_FUNCTION_URL = "http://127.0.0.1:54321/functions/v1/tmdb-v2";
 
@@ -8838,10 +8821,10 @@
         return '<img class="poster-empty-icon" src="assets/movie-log-filmstrip-no-image.svg" width="180" height="122" alt="" aria-hidden="true"><span class="poster-empty-label">NO IMAGE</span>';
       }
 
-      function posterSurfaceMarkup(src, title, imageClass) {
+      function posterSurfaceMarkup(src, title, imageClass, loading = "eager") {
         const source = getPosterImageSrc(src);
         const unavailable = source === POSTER_FALLBACK_SRC;
-        return `<img src="${escapeHtml(source)}" alt="${escapeHtml(title || "")}" class="${imageClass}" aria-hidden="${unavailable}" onerror="usePosterFallback(this)"><span class="poster-empty poster-empty-overlay" role="img" aria-label="ポスター未設定">${posterEmptyMarkup()}</span>`;
+        return `<img loading="${loading}" decoding="async" src="${escapeHtml(source)}" alt="${escapeHtml(title || "")}" class="${imageClass}" aria-hidden="${unavailable}" onerror="usePosterFallback(this)"><span class="poster-empty poster-empty-overlay" role="img" aria-label="ポスター未設定">${posterEmptyMarkup()}</span>`;
       }
 
       function setPosterUnavailable(img, unavailable) {
@@ -10380,7 +10363,8 @@
 
       function init() {
         const sortSelect = document.getElementById("sortSelect");
-        const savedSort = localStorage.getItem("movieLog_sort");
+        let savedSort = null;
+        try { savedSort = localStorage.getItem("movieLog_sort"); } catch (_) {}
         if (
           [...sortSelect.options].some((option) => option.value === savedSort)
         ) {
@@ -10440,7 +10424,7 @@
         document
           .getElementById("searchInput")
           .addEventListener("input", (e) => {
-            searchQuery = e.target.value.trim().toLowerCase();
+            searchQuery = normalizeMovieTitle(e.target.value);
             renderList();
           });
 
@@ -10449,7 +10433,7 @@
           .getElementById("sortSelect")
           .addEventListener("change", (e) => {
             currentSort = e.target.value;
-            localStorage.setItem("movieLog_sort", currentSort);
+            try { localStorage.setItem("movieLog_sort", currentSort); } catch (_) {}
             renderList();
           });
 
@@ -10907,7 +10891,7 @@
         // 検索
         if (searchQuery) {
           filtered = filtered.filter((m) =>
-            (m.title || "").toLowerCase().includes(searchQuery),
+            normalizeMovieTitle(m.title).includes(searchQuery),
           );
         }
 
@@ -11070,7 +11054,18 @@
           const card = document.createElement("div");
           card.className =
             "movie-card bg-white rounded-xl overflow-hidden card-shadow active:scale-[0.98] transition-transform cursor-pointer";
-          card.onclick = () => openDetail(movie.id);
+          card.setAttribute("role", "button");
+          card.tabIndex = 0;
+          card.setAttribute("aria-label", `${movie.title || "無題"}の詳細を開く`);
+          card.onclick = () => {
+            openDetail(movie.id);
+            document.getElementById("detailBackBtn").focus({ preventScroll: true });
+          };
+          card.addEventListener("keydown", event => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            if (!event.repeat) card.click();
+          });
 
           const rating = Number(movie.rating) || 0;
           const ratingHtml =
@@ -11093,7 +11088,7 @@
 
           card.innerHTML = `
         <div class="movie-card-poster poster-surface aspect-[2/3] bg-gray-200 relative" data-poster-unavailable="${getPosterImageSrc(movie.thumbnail) === POSTER_FALLBACK_SRC}">
-            ${posterSurfaceMarkup(movie.thumbnail, movie.title, "w-full h-full object-cover")}
+            ${posterSurfaceMarkup(movie.thumbnail, movie.title, "w-full h-full object-cover", "lazy")}
           </div>
           <div class="movie-card-body p-2.5">
             <h3 class="font-semibold text-sm text-slate-800 line-clamp-2 leading-tight mb-1">${escapeHtml(movie.title)}</h3>
@@ -13125,8 +13120,8 @@
       <div class="profile-name-field">
         <label for="profileDisplayName">表示名</label>
         <input id="profileDisplayName" type="text" autocomplete="nickname" aria-describedby="profileNameHelp profileNameMessage" disabled>
-        <p id="profileNameHelp">1〜20文字。前後の空白は取り除きます。Googleアカウントの名前は変更しません。</p>
-        <button id="profileNameDefault" type="button" disabled>Googleの名前に戻す</button>
+        <p id="profileNameHelp">1〜20文字。前後の空白は取り除きます。Movie Log内で表示する名前です。</p>
+        <button id="profileNameDefault" type="button" disabled>標準の表示名に戻す</button>
         <p id="profileNameMessage" role="status" aria-live="polite"></p>
       </div>
       <p id="profileImageMessage" role="status" aria-live="polite"></p>
@@ -13137,7 +13132,7 @@
       </div>
       <p class="profile-editor-note">再読み込みすると、保存済みの内容を表示します。未保存の編集内容は元に戻ります。</p>
     </dialog>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
     <script src="assets/profile-image.js?v=20261122-profile-editor-2"></script>
     <script>
       // 認証専用。映画データ・表示設定のlocalStorageにはアクセスしない。
@@ -13561,7 +13556,7 @@
               RPC_ROW_MISMATCH:
                 "登録結果の作品IDまたはユーザーを確認できませんでした。",
               RPC_RESULT_UNKNOWN:
-                "通信が途切れ、保存結果を確認できませんでした。入力内容は維持しています。もう一度保存すると、同じ登録IDの保存結果を確認します。",
+                "通信が途切れたか待機時間を超えたため、保存結果を確認できませんでした。入力内容は維持しています。もう一度保存すると、同じ登録IDの保存結果を確認します。",
               42501:
                 "保存権限を確認できませんでした。ログイン状態を確認してください。",
               22023: "入力内容を確認して、もう一度保存してください。",
@@ -13967,7 +13962,7 @@
               LOCAL_PENDING_SYNC:
                 "未反映のローカル変更や保存処理があります。同期状態を確認してください。",
               EDIT_RESULT_UNKNOWN:
-                "通信が途切れ、編集の保存結果を確認できませんでした。自動再送は行いません。入力内容を控え、再読み込みして正式な内容を確認してください。",
+                "通信が途切れたか待機時間を超えたため、編集の保存結果を確認できませんでした。自動再送は行いません。入力内容を控え、再読み込みして正式な内容を確認してください。",
               INVALID_EDIT_RESULT:
                 "Supabaseの編集結果を確認できませんでした。再読み込みして正式な内容を確認してください。",
               42501:
@@ -14379,7 +14374,7 @@
                     reason +
                     "\n再試行ではRPCを再送せず、一覧を再取得します。"
                   : operation?.uncertain
-                    ? "通信が途切れ、削除結果を確認できませんでした。\n" +
+                    ? "通信が途切れたか待機時間を超えたため、削除結果を確認できませんでした。\n" +
                       reason +
                       "\n再試行では同じUUIDの対象を確認し、別の作品を代わりに削除しません。"
                     : "削除を完了できませんでした。\n" +
@@ -18176,6 +18171,42 @@
 
         // A non-personal logout marker also protects reloads and other tabs when
         // the Auth request fails. Only an explicit successful login releases it.
+        // Bound database HTTP requests, including response-body reads. A timeout
+        // never implies rollback: existing operation IDs and result checks remain.
+        const movieNetworkRequests = new Set();
+        const MOVIE_REQUEST_TIMEOUT_MS = 30000;
+        async function movieRequestFetch(input, options = {}) {
+          const url = new URL(typeof input === "string" ? input : input.url);
+          const bounded = url.origin === projectUrl &&
+            (url.pathname.startsWith("/rest/v1/") ||
+              (url.pathname === "/auth/v1/user" && (options.method || "GET").toUpperCase() === "GET"));
+          if (!bounded) return fetch(input, options);
+          const controller = new AbortController();
+          const parent = options.signal || (typeof input === "object" ? input.signal : null);
+          const onAbort = () => controller.abort(parent.reason);
+          let timer;
+          const interrupted = new Promise((_, reject) => {
+            controller.signal.addEventListener("abort", () => reject(controller.signal.reason || new Error("Movie request cancelled")), { once: true });
+            timer = setTimeout(() => controller.abort(Object.assign(new Error("Movie request timed out"), { name: "TimeoutError" })), MOVIE_REQUEST_TIMEOUT_MS);
+          });
+          movieNetworkRequests.add(controller);
+          parent?.addEventListener("abort", onAbort, { once: true });
+          if (parent?.aborted) onAbort();
+          try {
+            const request = (async () => {
+              const response = await fetch(input, { ...options, signal: controller.signal });
+              const noBody = [204, 205, 304].includes(response.status) || options.method?.toUpperCase() === "HEAD";
+              const body = noBody ? null : await response.arrayBuffer();
+              return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+            })();
+            return await Promise.race([request, interrupted]);
+          } finally {
+            clearTimeout(timer);
+            parent?.removeEventListener("abort", onAbort);
+            movieNetworkRequests.delete(controller);
+          }
+        }
+
         const privacyLogoutKey = "movieLog_privacy_logout_v1";
         const authStorageKey = `sb-${new URL(projectUrl).hostname.split(".")[0]}-auth-token`;
         let localLogoutRequested = false, manualSignInPending = false;
@@ -18209,6 +18240,8 @@
         }
         function discardPrivateMovieState() {
           autoSyncMetadataSessionVersion++;
+          for (const controller of movieNetworkRequests) controller.abort();
+          movieNetworkRequests.clear();
           supabaseMovieLoadRequest = null;
           autoSyncMetadataCheckedUsers.clear();
           newMovieInsertQueue.clear();
@@ -18741,11 +18774,13 @@
           const returnError = authReturnError();
           const returningFromGoogle = googleAttempt();
           try {
+            if (!browserStorageAvailable()) throw new Error("Browser storage unavailable");
             // Never adopt a previous page's movie cache as authenticated data.
             clearPrivateStorage(isLocalLogoutBlocked());
             if (!window.supabase?.createClient)
               throw new Error("Auth client unavailable");
             client = window.supabase.createClient(projectUrl, publishableKey, {
+              global: { fetch: movieRequestFetch },
               auth: {
                 persistSession: true,
                 autoRefreshToken: true,
@@ -18769,8 +18804,9 @@
           } catch (error) {
             applySession(null);
             showMessage(
-              returnError ||
-                "ログイン状態を確認できませんでした。通信環境を確認して、もう一度お試しください。",
+              returnError || (!browserStorageAvailable()
+                ? "このブラウザーでは端末内保存を利用できません。サイトデータの保存を許可してから、再読み込みしてください。保存を禁止する設定や拡張機能も確認してください。"
+                : "ログイン状態を確認できませんでした。通信環境を確認して、もう一度お試しください。"),
             );
             if (!client) setBusy(true);
             document.getElementById("authRetryBtn").hidden = false;

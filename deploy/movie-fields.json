@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "scope": "Client wire contract, not a claim about the deployed database schema",
+  "fields": [
+    {
+      "column": "id",
+      "client": null,
+      "form_id": null,
+      "create_payload": false,
+      "edit_payload": false
+    },
+    {
+      "column": "user_id",
+      "client": null,
+      "form_id": null,
+      "create_payload": true,
+      "edit_payload": false
+    },
+    {
+      "column": "legacy_local_id",
+      "client": "id",
+      "form_id": null,
+      "create_payload": true,
+      "edit_payload": false
+    },
+    {
+      "column": "created_at",
+      "client": "createdAt",
+      "form_id": null,
+      "create_payload": true,
+      "edit_payload": false
+    },
+    {
+      "column": "tmdb_id",
+      "client": "tmdbId",
+      "form_id": null,
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "media_type",
+      "client": "mediaType",
+      "form_id": null,
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "title",
+      "client": "title",
+      "form_id": "titleInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "poster_url",
+      "client": "thumbnail",
+      "form_id": "thumbnailInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "overview",
+      "client": "synopsis",
+      "form_id": "synopsisInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "rating",
+      "client": "rating",
+      "form_id": "ratingInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "favorite",
+      "client": "favorite",
+      "form_id": "favoriteInputBtn",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "status",
+      "client": "status",
+      "form_id": "statusInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "genre",
+      "client": "genre",
+      "form_id": "genreInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "year",
+      "client": "year",
+      "form_id": "yearInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "runtime",
+      "client": "runtime",
+      "form_id": "runtimeInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "country",
+      "client": "country",
+      "form_id": "countryInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "director",
+      "client": "director",
+      "form_id": "directorInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "writer",
+      "client": "writer",
+      "form_id": "writerInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "cast",
+      "client": "cast",
+      "form_id": "castInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "watch_date",
+      "client": "watchDate",
+      "form_id": "watchDateInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "comment",
+      "client": "comment",
+      "form_id": "commentInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "series_name",
+      "client": "seriesName",
+      "form_id": "seriesNameInput",
+      "create_payload": true,
+      "edit_payload": true
+    },
+    {
+      "column": "series_order",
+      "client": "seriesOrder",
+      "form_id": "seriesOrderInput",
+      "create_payload": true,
+      "edit_payload": false
+    },
+    {
+      "column": "updated_at",
+      "client": null,
+      "form_id": null,
+      "create_payload": false,
+      "edit_payload": false
+    }
+  ]
+}

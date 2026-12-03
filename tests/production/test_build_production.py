@@ -163,7 +163,7 @@ class ProductionTests(unittest.TestCase):
         self.assertIn('aria-controls="authPassword"', form)
         self.assertNotRegex(form, r'<a\b|formaction=|新規登録|Google|招待|または')
         # Account registration is distinct from registering a movie or resetting a profile name.
-        self.assertIn('Googleの名前に戻す', html)
+        self.assertIn('標準の表示名に戻す', html)
         self.assertIn('id="authRetryBtn"', html)
 
     def test_local_and_staging_keep_their_invitation_google_and_signup_flows(self):
@@ -361,6 +361,44 @@ class ProductionTests(unittest.TestCase):
                                 cwd=ROOT, capture_output=True, text=True, timeout=45)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertRegex(result.stdout, r'(?:#|ℹ)\s+pass [1-9]\d*\b')
+
+    def test_generated_request_deadlines_without_network(self):
+        path = self.base / 'index.html'; path.write_bytes(self.files['index.html'])
+        result = subprocess.run(['node', str(ROOT / 'tests/production/deadline.cjs'), str(path)],
+                                cwd=ROOT, capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_existing_movie_field_round_trip_contract(self):
+        path = self.base / 'index.html'; path.write_bytes(self.files['index.html'])
+        result = subprocess.run(['node', str(ROOT / 'tests/production/movie-contract.cjs'), str(path)],
+                                cwd=ROOT, capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_external_integrity_and_execution_policy_are_enforced(self):
+        html = self.files['index.html'].decode()
+        self.assertNotIn("'unsafe-inline'", html)
+        self.assertNotIn("'unsafe-eval'", html)
+        self.assertIn("script-src-attr 'unsafe-hashes'", html)
+        for url, digest in production.EXTERNAL_SCRIPTS.items():
+            self.assertIn('src="' + url + '" integrity="' + digest + '" crossorigin="anonymous"', html)
+            altered = html.replace(digest, 'sha384-unreviewed')
+            with self.assertRaises(pages.BuildError):
+                production.validate_files(dict(self.files, **{'index.html': altered.encode()}), self.config)
+        altered = html.replace('toggleFormFavorite()', 'unreviewedHandler()')
+        with self.assertRaises(pages.BuildError):
+            production.validate_files(dict(self.files, **{'index.html': altered.encode()}), self.config)
+        altered = html.replace('MOVIE_REQUEST_TIMEOUT_MS = 30000', 'MOVIE_REQUEST_TIMEOUT_MS = 30001')
+        with self.assertRaises(pages.BuildError):
+            production.validate_files(dict(self.files, **{'index.html': altered.encode()}), self.config)
+        policy = production.execution_policy(html)
+        altered = html.replace(policy, "script-src 'unsafe-inline'") + '<!-- ' + policy + ' -->'
+        with self.assertRaises(pages.BuildError):
+            production.validate_files(dict(self.files, **{'index.html': altered.encode()}), self.config)
+        for name in production.LOCAL_SCRIPT_INTEGRITY:
+            altered_files = dict(self.files)
+            altered_files[name] += b'\n/* unreviewed change */'
+            with self.assertRaises(pages.BuildError):
+                production.validate_files(altered_files, self.config)
 
 
 if __name__ == '__main__':
