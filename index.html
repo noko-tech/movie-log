@@ -7535,6 +7535,26 @@
                 hidden
               >
                 <div class="account-menu-item">
+                  <button id="profileImageChange" type="button" class="account-menu-action">
+                    <!-- Lucide user-round相当。既存の線画アイコンと同じ表示設定。 -->
+                    <svg
+                      class="account-menu-icon"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M20 21a8 8 0 0 0-16 0" />
+                      <circle cx="12" cy="8" r="5" />
+                    </svg>
+                    <span>プロフィールを編集</span>
+                  </button>
+                </div>
+                <div class="account-menu-item">
                   <button
                     id="dataManagementToggle"
                     type="button"
@@ -7630,26 +7650,6 @@
                       class="hidden"
                     />
                   </div>
-                </div>
-                <div class="account-menu-item">
-                  <button id="profileImageChange" type="button" class="account-menu-action">
-                    <!-- Lucide user-round相当。既存の線画アイコンと同じ表示設定。 -->
-                    <svg
-                      class="account-menu-icon"
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M20 21a8 8 0 0 0-16 0" />
-                      <circle cx="12" cy="8" r="5" />
-                    </svg>
-                    <span>プロフィールを編集</span>
-                  </button>
                 </div>
                 <div class="account-menu-item">
                   <button
@@ -8762,6 +8762,48 @@
       let getBackupRestoreSession = null;
       let backupRestoreRunning = false;
       let authenticatedTmdbRequest = null;
+
+      // Clear application-owned references and hidden fields at an Auth boundary.
+      // Server rows and unrelated browser preferences are never changed here.
+      function clearMoviePrivateView() {
+        cancelTitleSearch();
+        cancelNewFormDetails();
+        movieEditOpenRequest++;
+        movies = [];
+        editingId = movieEditSession = newMovieSaveOperation = null;
+        newMovieSaveRunning = false;
+        movieEditSavingIds.clear();
+        formSaveRequest?.buttons.forEach(({ button, disabled }) => {
+          button.disabled = disabled;
+          button.setAttribute("aria-busy", "false");
+        });
+        formSaveRequest = null;
+        selectedTmdbResult = currentTmdbId = null;
+        newFormAutoValues = {};
+        newFormFetchedValues = newFormSelectionKey = null;
+        newFormManualFields.clear();
+        newFormManualPoster = newFormManualMetadata = false;
+        selectedGenres = [];
+        currentRating = 0;
+        window.currentFormFavorite = false;
+        window.currentMediaType = null;
+        searchQuery = currentDirectorFilter = currentCastFilter = "";
+        currentGenreFilter = currentRatingFilter = currentYearFilter = currentFavoriteFilter = "";
+        currentStatus = "all";
+        document.querySelectorAll("#formView input, #formView textarea, #formView select").forEach(input => { input.value = ""; });
+        for (const id of ["searchInput", "directorFilter", "castFilter"]) document.getElementById(id).value = "";
+        for (const id of ["detailContent", "titleSuggestions", "directorSuggestions", "castSuggestions", "seriesSuggestions"])
+          document.getElementById(id).replaceChildren();
+        document.getElementById("previewImg").removeAttribute("src");
+        document.getElementById("posterPreview").classList.add("hidden");
+        document.getElementById("accountMenu").hidden = true;
+        document.getElementById("dataManagementPanel").hidden = true;
+        document.getElementById("accountMenuToggle").setAttribute("aria-expanded", "false");
+        document.getElementById("dataManagementToggle").setAttribute("aria-expanded", "false");
+        newFormPickers?.reset();
+        newFormPickers?.syncGenres();
+        clearFormSaveFeedback();
+      }
 
       // TMDbはSupabase Edge Function経由で取得
       const TMDB_FUNCTION_URL = "http://127.0.0.1:54321/functions/v1/tmdb-v2";
@@ -13272,7 +13314,7 @@
               operation.sessionVersion = autoSyncMetadataSessionVersion;
             }
             const isCurrentRequest = () =>
-              authenticated === true &&
+              authenticated === true && !isLocalLogoutBlocked() &&
               autoRestoreSessionUserId === userId &&
               operation.userId === userId &&
               operation.sessionVersion === autoSyncMetadataSessionVersion &&
@@ -13581,7 +13623,7 @@
             authenticated === true ? autoRestoreSessionUserId : null;
           const sessionVersion = autoSyncMetadataSessionVersion;
           const isCurrentRequest = () =>
-            authenticated === true &&
+            authenticated === true && !isLocalLogoutBlocked() &&
             autoRestoreSessionUserId === userId &&
             autoSyncMetadataSessionVersion === sessionVersion &&
             isCurrentOpen();
@@ -13643,7 +13685,7 @@
           const userId = session.userId;
           const localId = session.localId;
           const isCurrentRequest = () =>
-            authenticated === true &&
+            authenticated === true && !isLocalLogoutBlocked() &&
             autoRestoreSessionUserId === userId &&
             autoSyncMetadataSessionVersion === session.sessionVersion &&
             movieEditSession === session &&
@@ -13988,7 +14030,7 @@
         ) {
           let operation;
           const isCurrentRequest = () =>
-            authenticated === true &&
+            authenticated === true && !isLocalLogoutBlocked() &&
             autoRestoreSessionUserId === userId &&
             autoSyncMetadataSessionVersion === sessionVersion;
           try {
@@ -14525,7 +14567,7 @@
           const sessionVersion = initiatingSession?.sessionVersion;
           let operation = null;
           const isCurrentSession = () =>
-            authenticated === true &&
+            authenticated === true && !isLocalLogoutBlocked() &&
             autoRestoreSessionUserId === userId &&
             autoSyncMetadataSessionVersion === sessionVersion;
           const isCurrentRequest = () =>
@@ -17724,7 +17766,7 @@
 
         async function loadSupabaseMoviesForSession(userId, request) {
           const isCurrentRequest = () =>
-            authenticated === true &&
+            authenticated === true && !isLocalLogoutBlocked() &&
             autoRestoreSessionUserId === userId &&
             autoSyncMetadataSessionVersion === request.sessionVersion &&
             supabaseMovieLoadRequest === request;
@@ -17888,7 +17930,7 @@
         async function autoInitializeSupabaseSyncMetadataIfSafe(userId) {
           const sessionVersion = autoSyncMetadataSessionVersion;
           const isCurrentSession = () =>
-            authenticated === true &&
+            authenticated === true && !isLocalLogoutBlocked() &&
             typeof userId === "string" &&
             Boolean(userId.trim()) &&
             autoRestoreSessionUserId === userId &&
@@ -18132,6 +18174,58 @@
           googleButton.setAttribute("aria-busy", String(googlePending));
         }
 
+        // A non-personal logout marker also protects reloads and other tabs when
+        // the Auth request fails. Only an explicit successful login releases it.
+        const privacyLogoutKey = "movieLog_privacy_logout_v1";
+        const authStorageKey = `sb-${new URL(projectUrl).hostname.split(".")[0]}-auth-token`;
+        let localLogoutRequested = false, manualSignInPending = false;
+        function isLocalLogoutBlocked() {
+          try { return localLogoutRequested || localStorage.getItem(privacyLogoutKey) === "1"; }
+          catch (_) { return true; }
+        }
+        function clearPrivateStorage(includeAuth = false) {
+          let complete = true;
+          for (const getStorage of [() => localStorage, () => sessionStorage]) {
+            try {
+              const storage = getStorage();
+              const keys = new Set(["movieLog_movies", "movieLog_sync_meta_v1"]);
+              if (includeAuth) {
+                for (const suffix of ["", "-user", "-code-verifier", "-flows-code-verifier"])
+                  keys.add(authStorageKey + suffix);
+                for (let i = 0; i < storage.length; i++) {
+                  const key = storage.key(i);
+                  if (key?.startsWith(authStorageKey + "-flow-") && key.endsWith("-code-verifier")) keys.add(key);
+                }
+              }
+              for (const key of keys) {
+                try {
+                  storage.removeItem(key);
+                  if (storage.getItem(key) !== null) complete = false;
+                } catch (_) { complete = false; }
+              }
+            } catch (_) { complete = false; }
+          }
+          return complete;
+        }
+        function discardPrivateMovieState() {
+          autoSyncMetadataSessionVersion++;
+          supabaseMovieLoadRequest = null;
+          autoSyncMetadataCheckedUsers.clear();
+          newMovieInsertQueue.clear();
+          editedMovieUpdateQueue.clear();
+          movieDeleteOperations.clear();
+          movieDeleteQueue = Promise.resolve();
+          clearPrivateStorage();
+          clearMoviePrivateView();
+        }
+        function acceptSignedInSession(session, version) {
+          if (!session?.user || version !== autoSyncMetadataSessionVersion)
+            throw new Error("Login session changed");
+          localStorage.removeItem(privacyLogoutKey);
+          localLogoutRequested = false;
+          applySession(session);
+        }
+
         // user_metadataは表示専用。認証・作品の所有者判定には従来のuser.idを使う。
         function updateAccountDisplayName(user) {
           const metadata = user?.user_metadata;
@@ -18149,7 +18243,7 @@
         async function saveProfileDisplayName(userId, value, signal) {
           const sessionVersion = autoSyncMetadataSessionVersion;
           const ensureCurrent = () => {
-            if (signal.aborted || !authenticated || autoRestoreSessionUserId !== userId ||
+            if (signal.aborted || !authenticated || isLocalLogoutBlocked() || autoRestoreSessionUserId !== userId ||
                 autoSyncMetadataSessionVersion !== sessionVersion)
               throw new Error("Profile session changed");
           };
@@ -18178,6 +18272,12 @@
         }
 
         function applySession(session, authEvent) {
+          // The password handler adopts its result after checking its generation.
+          if (manualSignInPending && session?.user && authEvent) return;
+          if (session?.user && isLocalLogoutBlocked()) {
+            if (manualSignInPending) return;
+            session = null;
+          }
           // Profile failures must not change the existing Auth/movie lifecycle.
           try { window.MovieLogProfile?.setSession(session, client, saveProfileDisplayName, authEvent); } catch (_) {}
           updateAccountDisplayName(session?.user);
@@ -18186,17 +18286,14 @@
           const nextUserId = signedIn ? session.user.id : null;
           if (!signedIn || autoRestoreSessionUserId !== nextUserId) {
             cancelAuthenticatedTmdbRequests();
-            cancelNewFormDetails();
-            autoSyncMetadataCheckedUsers.clear();
-            autoSyncMetadataSessionVersion += 1;
-            supabaseMovieLoadRequest = null;
-            movies = [];
+            discardPrivateMovieState();
           }
           authenticated = signedIn;
           autoRestoreSessionUserId = nextUserId;
           form.hidden = signedIn;
           if (!signedIn) {
             if (wasAuthenticated) setMode(false);
+            form.querySelectorAll("input").forEach(input => { input.value = ""; });
             document.documentElement.dataset.authState = "guest";
             document.getElementById("authLoading").hidden = true;
             document.getElementById("authRetryBtn").hidden = true;
@@ -18416,6 +18513,8 @@
           };
           showMessage();
           setBusy(true);
+          manualSignInPending = true;
+          const loginVersion = autoSyncMetadataSessionVersion;
           let failedInput = null;
           try {
             if (signup) {
@@ -18433,7 +18532,7 @@
               const { data, error } =
                 await client.auth.signInWithPassword(credentials);
               if (error) throw error;
-              applySession(data.session);
+              acceptSignedInSession(data.session, loginVersion);
             }
           } catch (error) {
             showMessage(errorText(error, signup));
@@ -18443,6 +18542,7 @@
                 ? email
                 : password;
           } finally {
+            manualSignInPending = false;
             setBusy(false);
             if (failedInput) failedInput.focus();
           }
@@ -18451,29 +18551,71 @@
         logout.addEventListener("click", async () => {
           if (!client || logout.disabled) return;
           logout.disabled = true;
+          localLogoutRequested = true;
+          try { localStorage.setItem(privacyLogoutKey, "1"); } catch (_) {}
+          // Hide and forget private state before any network wait, including
+          // stalled/failed sign-out. The Auth SDK still handles session revocation.
+          applySession(null);
+          setBusy(true);
           cancelAuthenticatedTmdbRequests();
           cancelTitleSearch();
           cancelNewFormDetails();
           logoutMessage.classList.add("hidden");
+          let timer, needsReload = false, failed = false;
           try {
-            const { error } = await client.auth.signOut({ scope: "local" });
+            const { error } = await Promise.race([
+              client.auth.signOut({ scope: "local" }),
+              new Promise((_, reject) => {
+                timer = setTimeout(() => reject(Object.assign(new Error("Logout pending"), { pending: true })), 20000);
+              }),
+            ]);
             if (error) throw error;
-            applySession(null);
-            showMessage("ログアウトしました。", "success");
           } catch (error) {
-            if (!authenticated) {
-              // SDKが通信失敗時にもローカルセッションを終了した場合。
-              showMessage(
-                "このブラウザーからログアウトしました。通信環境を確認してください。",
-              );
-            } else {
-              logoutMessage.textContent =
-                "ログアウトできませんでした。通信環境を確認して、もう一度お試しください。";
-              logoutMessage.classList.remove("hidden");
-            }
+            failed = true;
+            needsReload = error?.pending === true;
           } finally {
+            clearTimeout(timer);
+            const erased = clearPrivateStorage(true);
+            applySession(null);
+            showMessage(!erased
+              ? "ログアウトしましたが、端末内保存の消去を確認できませんでした。ブラウザーの保存設定を確認してください。"
+              : failed
+                ? "このブラウザー内のデータを消去しました。通信先でのログアウト結果は確認できませんでした。再読み込み後にログインしてください。"
+                : "ログアウトしました。", !failed && erased ? "success" : "error");
+            document.getElementById("authRetryBtn").hidden = !failed && erased;
+            // A timed-out SDK call must not later clear a newly entered session.
+            // Reload creates a fresh client before another password login.
+            setBusy(needsReload);
             logout.disabled = false;
           }
+        });
+
+        window.addEventListener("storage", event => {
+          if (event.key === privacyLogoutKey) {
+            let blocked = true;
+            try { blocked = localStorage.getItem(privacyLogoutKey) === "1"; } catch (_) {}
+            if (blocked) {
+              applySession(null);
+              clearPrivateStorage(true);
+            } else if (!busy) {
+              localLogoutRequested = false;
+              restorePageSession();
+            }
+          }
+        });
+        window.addEventListener("pagehide", () => { applySession(null); });
+        function restorePageSession() {
+          if (!client) return;
+          applySession(null);
+          if (isLocalLogoutBlocked()) { clearPrivateStorage(true); return; }
+          const version = autoSyncMetadataSessionVersion;
+          // Outside the Auth callback: revalidate restored pages before loading.
+          void client.auth.getSession().then(({ data, error }) => {
+            if (version === autoSyncMetadataSessionVersion && !error) applySession(data.session);
+          }).catch(() => {});
+        }
+        window.addEventListener("pageshow", event => {
+          if (event.persisted) restorePageSession();
         });
 
         function cancelAuthenticatedTmdbRequests() {
@@ -18485,7 +18627,7 @@
         authenticatedTmdbRequest = async (payload, signal) => {
           const userId = autoRestoreSessionUserId;
           const sessionVersion = autoSyncMetadataSessionVersion;
-          if (!client || !authenticated || !userId || logout.disabled)
+          if (!client || !authenticated || isLocalLogoutBlocked() || !userId || logout.disabled)
             throw tmdbRequestError("auth-error", 401);
           const controller = new AbortController();
           const abortError = () =>
@@ -18493,7 +18635,7 @@
           const ensureCurrent = () => {
             if (
               controller.signal.aborted ||
-              !authenticated ||
+              !authenticated || isLocalLogoutBlocked() ||
               logout.disabled ||
               autoRestoreSessionUserId !== userId ||
               autoSyncMetadataSessionVersion !== sessionVersion
@@ -18599,6 +18741,8 @@
           const returnError = authReturnError();
           const returningFromGoogle = googleAttempt();
           try {
+            // Never adopt a previous page's movie cache as authenticated data.
+            clearPrivateStorage(isLocalLogoutBlocked());
             if (!window.supabase?.createClient)
               throw new Error("Auth client unavailable");
             client = window.supabase.createClient(projectUrl, publishableKey, {
@@ -18612,7 +18756,9 @@
             client.auth.onAuthStateChange((event, session) =>
               applySession(session, event),
             );
+            const initialVersion = autoSyncMetadataSessionVersion;
             const { data, error } = await client.auth.getSession();
+            if (initialVersion !== autoSyncMetadataSessionVersion) return;
             if (error) throw error;
             applySession(data.session);
             if (returnError && !data.session) showMessage(returnError);
