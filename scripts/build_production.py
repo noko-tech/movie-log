@@ -1,6 +1,7 @@
 """Offline production renderer. Reads public settings; never connects or deploys."""
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -29,10 +30,11 @@ CONFIG_KEYS = {"environment", "site_url", "supabase_url", "supabase_publishable_
 PUBLIC_PATHS = {
     "index.html", "assets/login-newspaper-mobile-frame.png", "assets/lucide-LICENSE.txt",
     "assets/movie-log-filmstrip-no-image.svg", "assets/paper-attached.webp",
-    "assets/paper-header-repaired.png", "assets/paper-natural-1920.png",
+    "assets/paper-header-repaired.png", "assets/paper-natural-1920.webp",
     "assets/paper-tone-preview.png", "assets/watchtime-line2.png",
     "assets/ヴィンテージ映画新聞コラージュ枠.png", "assets/profile-image.css",
     "assets/profile-image.js", "assets/profile-image-processing.js",
+    "assets/tailwind-3.4.17.js", "assets/tailwind-LICENSE.txt",
 }
 REMOVED_BLOCKS = (
     ("JSON backup Supabase restore (explicit complete replacement only)", "JSON backup Supabase restore"),
@@ -62,6 +64,49 @@ EXTRA_SECRETS = (
     rb"[\"']Bearer [A-Za-z0-9_.-]{16,}[\"']",
 )
 RPC_NAMES = {"create_movie_log_with_series_order", "update_movie_log_with_series_order", "delete_movie_log_with_series_order"}
+
+# Reviewed public CDN bytes; changes require an explicit dependency review.
+EXTERNAL_SCRIPTS = {
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js": "sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok",
+}
+LOCAL_SCRIPT_INTEGRITY = {"assets/tailwind-3.4.17.js": "sha384-igm5BeiBt36UU4gqwWS7imYmelpTsZlQ45FZf+XBn9MuJbn4nQr7yx1yFydocC/K"}
+INLINE_HANDLERS = {"toggleFormFavorite()", "usePosterFallback(this)"}
+
+
+def execution_policy(html):
+    scripts = re.findall(r'<script\b([^>]*)>([\s\S]*?)</script>', html)
+    inline = []
+    external = {}
+    local_pins = {}
+    for attrs, body in scripts:
+        src = re.search(r'\bsrc="([^"]+)"', attrs)
+        if src:
+            if src[1].startswith("https://"):
+                integrity = re.search(r'\bintegrity="([^"]+)"', attrs)
+                if not integrity or 'crossorigin="anonymous"' not in attrs:
+                    raise pages.BuildError("External scripts require reviewed integrity and anonymous CORS")
+                if src[1] in external:
+                    raise pages.BuildError("Duplicate external program")
+                external[src[1]] = integrity[1]
+            elif src[1].split("?")[0] in LOCAL_SCRIPT_INTEGRITY:
+                integrity = re.search(r'\bintegrity="([^\"]+)"', attrs)
+                local_pins[src[1].split("?")[0]] = integrity[1] if integrity else None
+        elif body.strip():
+            inline.append("'sha256-" + base64.b64encode(hashlib.sha256(body.encode()).digest()).decode() + "'")
+    if external != EXTERNAL_SCRIPTS or local_pins != LOCAL_SCRIPT_INTEGRITY:
+        raise pages.BuildError("Unexpected external program or integrity; dependency review required")
+    handlers = set(re.findall(r'\bon\w+="([^"]+)"', html))
+    if handlers != INLINE_HANDLERS:
+        raise pages.BuildError("Inline event handlers changed; execution policy review required")
+    handler_hashes = ["'sha256-" + base64.b64encode(hashlib.sha256(h.encode()).digest()).decode() + "'" for h in sorted(handlers)]
+    return ("script-src 'self' " + " ".join(EXTERNAL_SCRIPTS) + " " + " ".join(inline) +
+            " 'unsafe-hashes' " + " ".join(handler_hashes) +
+            "; script-src-attr 'unsafe-hashes' " + " ".join(handler_hashes) +
+            "; worker-src 'none'; form-action 'self'")
+
+
+def restrict_execution(html):
+    return replace_once(html, "base-uri 'self'\">", "base-uri 'self'; " + execution_policy(html) + '\">')
 
 
 def config_values(config):
@@ -306,7 +351,11 @@ def validate_files(files, config):
     config = config_values(config)
     expected_key = config["supabase_publishable_key"].encode("ascii")
     if set(files) != PUBLIC_PATHS:
-        raise pages.BuildError("Production file list must contain only the 13 reviewed public files")
+        raise pages.BuildError("Production file list must contain only the 15 reviewed public files")
+    for name, expected in LOCAL_SCRIPT_INTEGRITY.items():
+        actual = "sha384-" + base64.b64encode(hashlib.sha384(files[name]).digest()).decode()
+        if actual != expected:
+            raise pages.BuildError("Vendored program bytes differ from the reviewed integrity")
     for data in files.values():
         if LOCAL_PATTERN.search(data) or re.search(rb"ghyzmaggkjppxjahkuvj|\.pages\.dev|STAGING", data, re.I):
             raise pages.BuildError("Production artifact contains a development or STAGING setting")
@@ -344,10 +393,16 @@ def validate_files(files, config):
     if 'name="movie-log-environment" content="PRODUCTION"' not in html:
         raise pages.BuildError("Production environment marker missing")
     if not re.search(r'http-equiv="Content-Security-Policy" content="connect-src ' + re.escape(SUPABASE_URL) +
-                     r" wss://" + PROJECT_REF + r"\.supabase.co; object-src 'none'; base-uri 'self'\"", html):
+                     r" wss://" + PROJECT_REF + r"\.supabase.co; object-src 'none'; base-uri 'self'; ", html):
         raise pages.BuildError("Production connection restriction missing")
     if set(re.findall(r'client\.rpc\(\s*["\']([^"\']+)', html)) != RPC_NAMES:
         raise pages.BuildError("Unexpected or missing production movie RPC")
+    expected_policy = execution_policy(html)
+    expected_csp = ("connect-src " + SUPABASE_URL + " wss://" + PROJECT_REF +
+                    ".supabase.co; object-src 'none'; base-uri 'self'; " + expected_policy)
+    actual_csp = re.findall(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)"', html)
+    if actual_csp != [expected_csp] or "'unsafe-inline'" in expected_policy or "'unsafe-eval'" in expected_policy:
+        raise pages.BuildError("Production execution restriction missing or weakened")
     check_javascript(files)
 
 
@@ -367,7 +422,7 @@ def public_files(source, config):
             raise pages.BuildError("Cannot check existing STAGING public-key separation; values suppressed") from None
     if config["supabase_publishable_key"] in source_keys:
         raise pages.BuildError("Production key must differ from known development and STAGING keys")
-    files["index.html"] = version_assets(render_html(files["index.html"].decode("utf-8"), config), files).encode()
+    files["index.html"] = restrict_execution(version_assets(render_html(files["index.html"].decode("utf-8"), config), files)).encode()
     validate_files(files, config)
     return files, ignored
 

@@ -6,13 +6,15 @@
     "assets/movie-log-filmstrip-no-image.svg",
     "assets/paper-attached.webp",
     "assets/paper-header-repaired.png",
-    "assets/paper-natural-1920.png",
+    "assets/paper-natural-1920.webp",
     "assets/paper-tone-preview.png",
     "assets/watchtime-line2.png",
     "assets/ヴィンテージ映画新聞コラージュ枠.png",
     "assets/profile-image.css",
     "assets/profile-image.js",
-    "assets/profile-image-processing.js"
+    "assets/profile-image-processing.js",
+    "assets/tailwind-3.4.17.js",
+    "assets/tailwind-LICENSE.txt"
   ],
   "ignored_references": {
     "assets/watchtime-accent.png": "Deleted legacy mask. The mobile (max-width: 1023px) and desktop (min-width: 1024px) rules override it with watchtime-line2.png. Keep index.html unchanged; verify the effective masks and requests in the browser tests."

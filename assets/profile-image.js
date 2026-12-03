@@ -269,7 +269,7 @@
             ? data.user.user_metadata?.[nameKey] != null : customName(data.user) !== targetName))
             throw new Error("Profile name update could not be confirmed");
           ctx.nameReadVersion++; ctx.nameUser = data.user; resetNameDraft(data.user); nameReady = true; showName(data.user);
-          results.push(targetName === null ? "表示名をGoogleの名前に戻しました。" : "表示名を保存しました。");
+          results.push(targetName === null ? "標準の表示名に戻しました。" : "表示名を保存しました。");
         } catch (error) {
           if (!current(ctx) || error.stale) return;
           failed = true; nameReady = false;
