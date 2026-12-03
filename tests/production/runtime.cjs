@@ -9,6 +9,10 @@ const project = 'https://saxbjwyjwshpsiiamoes.supabase.co';
 const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
   .map(m => m[1]).find(s => s.includes('client = window.supabase.createClient'));
 assert(script, 'Generated Auth script is missing');
+const cleanupStart = html.indexOf('      function clearMoviePrivateView() {');
+const cleanupEnd = html.indexOf('      // TMDb', cleanupStart);
+assert(cleanupStart >= 0 && cleanupEnd > cleanupStart, 'Private view cleanup is missing');
+const cleanupScript = html.slice(cleanupStart, cleanupEnd);
 const owners = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002',
   '00000000-0000-4000-8000-000000000003'];
 const stamp = '2026-01-02T03:04:05.123456+00:00';
@@ -27,20 +31,28 @@ class Element {
   addEventListener(event, fn) { this.listeners.set(event, fn); }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
-  querySelectorAll() { return this.children || []; }
+  removeAttribute(name) { this.attributes.delete(name); }
+  replaceChildren() { this.textContent = ''; this.innerHTML = ''; }
+  querySelectorAll(selector) { return (this.children || []).filter(e => selector !== 'input' || e.tagName === 'INPUT'); }
   focus() {}
   async emit(event) { await this.listeners.get(event)?.({ preventDefault() {} }); }
 }
 
-function setup(url = site, signedIn = true) {
+function setup(url = site, signedIn = true, persisted) {
   const elements = new Map([...html.matchAll(/<[a-z][^<>]*?\sid="([^"]+)"[^<>]*>/gi)].map(m => [m[1], new Element()]));
-  const values = new Map([['movieLog_movies', '[{"id":"old-account-cache"}]'], ['movieLog_sync_meta_v1', '{}']]);
+  for (const [id, e] of elements) e.tagName = id.startsWith('auth') && !id.endsWith('Btn') ? 'INPUT' : 'DIV';
+  const values = persisted || new Map([['movieLog_movies', '[{"id":"old-account-cache"}]'], ['movieLog_sync_meta_v1', '{}']]);
+  const sessionValues = new Map(), windowEvents = new Map();
+  const storage = map => ({ get length() { return map.size; }, key: i => [...map.keys()][i] ?? null,
+    getItem: key => map.get(key) ?? null, setItem: (key, value) => map.set(key, String(value)), removeItem: key => map.delete(key) });
   elements.get('authForm').children = ['authEmail', 'authPassword', 'authSubmitBtn']
     .map(id => elements.get(id));
-  const queued = [], profileSessions = [], calls = [];
+  const queued = new Map(), profileSessions = [], calls = [];
+  let nextTimer = 0;
   const location = new URL(url); location.reload = () => { throw Error('Unexpected reload'); };
   let active = signedIn ? owners[0] : null, authEvent, failRead = false, holdRead = false, release;
-  let passwordRejected = false, crossOwnerRead = false;
+  let passwordRejected = false, crossOwnerRead = false, logoutFailed = false, logoutHeld = false, releaseLogout;
+  let loginOwner = owners[0];
   const currentSession = () => active ? { user: { id: active, user_metadata: {
     full_name: 'Synthetic ' + String.fromCharCode(65 + owners.indexOf(active)),
   } }, access_token: 'synthetic-runtime-token' } : null;
@@ -75,10 +87,17 @@ function setup(url = site, signedIn = true) {
         assert.equal(credentials.password, 'synthetic-password-only');
         calls.push({ emailLogin: true });
         if (passwordRejected) return { data: null, error: { status: 400, code: 'invalid_credentials' } };
-        active = owners[0]; return { data: { session: currentSession() }, error: null };
+        active = loginOwner;
+        authEvent('SIGNED_IN', currentSession());
+        return { data: { session: currentSession() }, error: null };
       },
       async signUp() { calls.push({ forbidden: 'signup' }); throw Error('Unexpected registration'); },
-      async signOut(options) { calls.push({ logout: options.scope }); active = null; return { error: null }; },
+      async signOut(options) {
+        calls.push({ logout: options.scope });
+        if (logoutHeld) await new Promise(resolve => { releaseLogout = resolve; });
+        if (logoutFailed) return { error: { status: 503 } };
+        active = null; authEvent('SIGNED_OUT', null); return { error: null };
+      },
     },
     schema(name) { assert.equal(name, 'public'); return this; },
     from(name) { assert.equal(name, 'movie_logs'); return new Query(); },
@@ -87,11 +106,16 @@ function setup(url = site, signedIn = true) {
   const context = {
     URL, URLSearchParams, AbortController, Date, console: { info() {}, warn() {}, log() {}, table() {} },
     location, history: { state: null, replaceState(_state, _title, url) { location.href = String(url); } },
-    setTimeout(fn) { queued.push(fn); return queued.length; }, clearTimeout() {},
-    localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) },
-    fetch() { throw Error('Unexpected network request'); }, addEventListener() {},
+    setTimeout(fn, delay = 0) { queued.set(++nextTimer, { fn, delay }); return nextTimer; }, clearTimeout(id) { queued.delete(id); },
+    localStorage: storage(values), sessionStorage: storage(sessionValues),
+    fetch() { throw Error('Unexpected network request'); },
+    addEventListener(name, fn) { const list = windowEvents.get(name) || []; list.push(fn); windowEvents.set(name, list); },
     document: { getElementById(id) { assert(elements.has(id), 'Missing DOM element: ' + id); return elements.get(id); },
       querySelector(selector) { assert.equal(selector, '#listView .pc-user-name'); return elements.get('accountDisplayName'); },
+      querySelectorAll(selector) {
+        assert.equal(selector, '#formView input, #formView textarea, #formView select');
+        return [...elements].filter(([id]) => id.endsWith('Input')).map(([, element]) => element);
+      },
       documentElement: { dataset: {} } },
     supabase: { createClient(url, key, options) {
       assert.equal(url, project); assert(key.startsWith('sb_publishable_'));
@@ -105,18 +129,29 @@ function setup(url = site, signedIn = true) {
     populateYearFilter() {}, showView() {}, cancelTitleSearch() {}, cancelNewFormDetails() {},
     movies: [], saveNewMovieToSupabase: null, updateMovieInSupabase: null, deleteMovieFromSupabase: null,
     loadMovieForEdit: null, authenticatedTmdbRequest: null,
+    movieEditOpenRequest: 0, editingId: null, movieEditSession: null, newMovieSaveOperation: null,
+    newMovieSaveRunning: false, movieEditSavingIds: new Set(), formSaveRequest: null,
+    selectedTmdbResult: null, currentTmdbId: null, newFormAutoValues: {}, newFormFetchedValues: null,
+    newFormSelectionKey: null, newFormManualFields: new Set(), newFormManualPoster: false, newFormManualMetadata: false,
+    selectedGenres: [], currentRating: 0, searchQuery: '', currentDirectorFilter: '', currentCastFilter: '',
+    currentGenreFilter: '', currentRatingFilter: '', currentYearFilter: '', currentFavoriteFilter: '', currentStatus: 'all',
+    newFormPickers: null, clearFormSaveFeedback() {},
   };
   context.window = context;
-  vm.createContext(context); vm.runInContext(script, context, { timeout: 1500 });
+  vm.createContext(context); vm.runInContext(cleanupScript + '\n' + script, context, { timeout: 1500 });
   const flush = async () => {
     for (let round = 0; round < 30; round++) {
       await new Promise(setImmediate);
-      const tasks = queued.splice(0);
-      for (const fn of tasks) fn();
+      for (const [id, task] of queued) if (task.delay === 0) { queued.delete(id); task.fn(); }
     }
     assert(!calls.some(c => c.forbidden), 'Production attempted a disabled authentication method');
   };
-  return { context, elements, calls, values, profileSessions, flush,
+  return { context, elements, calls, values, sessionValues, profileSessions, flush,
+    emitWindow(name, event = {}) { for (const fn of windowEvents.get(name) || []) fn(event); },
+    expireTimers() { for (const [id, task] of queued) { queued.delete(id); task.fn(); } },
+    failLogout() { logoutFailed = true; }, holdLogout() { logoutHeld = true; },
+    releaseLogout() { assert(releaseLogout); releaseLogout(); },
+    loginAs(id) { loginOwner = id; }, emitAuth() { authEvent('TOKEN_REFRESHED', currentSession()); },
     switchAccount(id) { active = id; authEvent('SIGNED_IN', currentSession()); },
     failRead() { failRead = true; }, holdRead() { holdRead = true; },
     rejectPassword() { passwordRejected = true; },
@@ -165,7 +200,7 @@ test('read errors do not display a stale cache or pretend the owner has zero rec
   assert.notEqual(f.context.document.documentElement.dataset.authState, 'authenticated');
   assert.equal(f.elements.get('authRetryBtn').hidden, false);
   assert.match(f.elements.get('authMessage').textContent, /読み込めません/);
-  assert.equal(f.values.get('movieLog_movies'), '[{"id":"old-account-cache"}]');
+  assert.equal(f.values.get('movieLog_movies'), undefined);
 });
 
 test('generated application exposes no file restore, test-write or manual migration entry point', async () => {
@@ -291,5 +326,127 @@ test('a response containing another owner is rejected before any movie is displa
   assert.notEqual(f.context.document.documentElement.dataset.authState, 'authenticated');
   assert.equal(f.elements.get('authRetryBtn').hidden, false);
   assert.match(f.elements.get('authMessage').textContent, /読み込めません/);
-  assert.equal(f.values.get('movieLog_movies'), '[{"id":"old-account-cache"}]');
+  assert.equal(f.values.get('movieLog_movies'), undefined);
+});
+
+const authKey = `sb-${new URL(project).hostname.split('.')[0]}-auth-token`;
+const privacyKey = 'movieLog_privacy_logout_v1';
+function assertPrivateDataGone(f) {
+  assert.equal(f.context.movies.length, 0);
+  assert.equal(f.values.has('movieLog_movies'), false);
+  assert.equal(f.values.has('movieLog_sync_meta_v1'), false);
+  assert.equal(f.context.document.documentElement.dataset.authState, 'guest');
+  assert.equal(f.profileSessions.at(-1), null);
+}
+
+test('logout immediately drops drafts, hidden details and owner data before a held network call completes', async () => {
+  const f = setup(); await f.flush();
+  f.context.movieEditSession = { title: 'Private draft' };
+  f.context.newMovieSaveOperation = { title: 'Private pending insert' };
+  f.context.selectedTmdbResult = { overview: 'Private selection' };
+  f.context.newFormAutoValues = { title: 'Private title' };
+  f.context.newFormManualFields.add('title');
+  f.context.movieEditSavingIds.add('private-id');
+  f.context.searchQuery = 'Private search';
+  f.elements.get('commentInput').value = 'Private comment';
+  f.elements.get('detailContent').innerHTML = 'Private detail';
+  f.elements.get('previewImg').setAttribute('src', 'https://example.invalid/private');
+  f.holdLogout(); const pending = f.elements.get('authLogoutBtn').emit('click');
+  assertPrivateDataGone(f);
+  assert.equal(f.elements.get('commentInput').value, '');
+  assert.equal(f.elements.get('detailContent').innerHTML, '');
+  assert.equal(f.elements.get('previewImg').getAttribute('src'), null);
+  for (const key of ['movieEditSession', 'newMovieSaveOperation', 'selectedTmdbResult']) assert.equal(f.context[key], null);
+  assert.equal(Object.keys(f.context.newFormAutoValues).length, 0);
+  assert.equal(f.context.movieEditSavingIds.size, 0);
+  assert.equal(f.context.newFormManualFields.size, 0);
+  assert.equal(f.context.searchQuery, '');
+  f.releaseLogout(); await pending; await f.flush(); assertPrivateDataGone(f);
+});
+
+test('logout removes only owned movie/auth storage in both storage areas and keeps preferences and other projects', async () => {
+  const f = setup(); await f.flush();
+  for (const map of [f.values, f.sessionValues]) {
+    map.set('movieLog_sync_meta_v1', 'private-sync');
+    map.set('movieLog_movies', 'private-movie');
+    for (const suffix of ['', '-user', '-code-verifier', '-flows-code-verifier', '-flow-synthetic-code-verifier']) map.set(authKey + suffix, 'private-auth');
+    map.set('movieLog_sort', 'rating-desc');
+    map.set('unrelated-data', 'keep'); map.set('sb-otherproject-auth-token', 'keep');
+  }
+  await f.elements.get('authLogoutBtn').emit('click'); await f.flush();
+  for (const map of [f.values, f.sessionValues]) {
+    assert(![...map.keys()].some(k => k.startsWith(authKey)));
+    assert.equal(map.has('movieLog_movies'), false);
+    assert.equal(map.has('movieLog_sync_meta_v1'), false);
+    assert.equal(map.get('movieLog_sort'), 'rating-desc');
+    assert.equal(map.get('unrelated-data'), 'keep'); assert.equal(map.get('sb-otherproject-auth-token'), 'keep');
+  }
+  assert.equal(f.values.get(privacyKey), '1');
+});
+
+test('failed logout stays private across stale Auth events and reload; explicit B login releases the barrier', async () => {
+  const f = setup(); await f.flush(); f.failLogout();
+  await f.elements.get('authLogoutBtn').emit('click'); await f.flush();
+  assertPrivateDataGone(f); assert.match(f.elements.get('authMessage').textContent, /確認できませんでした/);
+  f.emitAuth(); await f.flush(); assertPrivateDataGone(f);
+  const reloaded = setup(site, true, f.values); await reloaded.flush();
+  assertPrivateDataGone(reloaded); assert(!reloaded.calls.some(c => c.read));
+  reloaded.loginAs(owners[1]); fillEmail(reloaded);
+  await reloaded.elements.get('authForm').emit('submit'); await reloaded.flush();
+  assert.equal(reloaded.context.movies.length, 1);
+  assert.equal(reloaded.context.movies[0].id, 'synthetic-999');
+  assert.equal(reloaded.values.has(privacyKey), false);
+});
+
+test('logout timeout keeps private data gone and locks another login until reload', async () => {
+  const f = setup(); await f.flush(); f.holdLogout();
+  const pending = f.elements.get('authLogoutBtn').emit('click');
+  assertPrivateDataGone(f); f.expireTimers(); await pending;
+  assert.equal(f.elements.get('authSubmitBtn').disabled, true);
+  assert.equal(f.elements.get('authRetryBtn').hidden, false);
+  fillEmail(f); await f.elements.get('authForm').emit('submit');
+  assert(!f.calls.some(c => c.emailLogin));
+  f.releaseLogout(); await f.flush(); assertPrivateDataGone(f);
+});
+
+test('a delayed owner read cannot recreate the cache after logout', async () => {
+  const f = setup(); f.holdRead(); await f.flush();
+  await f.elements.get('authLogoutBtn').emit('click'); f.release(); await f.flush(); assertPrivateDataGone(f);
+});
+
+test('pagehide scrubs private data; a restored page revalidates the session before reading', async () => {
+  const f = setup(); await f.flush();
+  f.emitWindow('pagehide'); assertPrivateDataGone(f);
+  f.holdRead(); f.emitWindow('pageshow', { persisted: true });
+  assertPrivateDataGone(f); await f.flush(); assert.equal(f.context.movies.length, 0);
+  f.release(); await f.flush(); assert.equal(f.context.movies.length, 113);
+  f.emitWindow('pagehide'); f.values.set(privacyKey, '1');
+  f.emitWindow('pageshow', { persisted: true }); await f.flush(); assertPrivateDataGone(f);
+});
+
+test('another tab logout clears the current view and blocks late callbacks', async () => {
+  const f = setup(); await f.flush();
+  f.values.set(privacyKey, '1'); f.emitWindow('storage', { key: privacyKey });
+  assertPrivateDataGone(f); f.emitAuth(); await f.flush(); assertPrivateDataGone(f);
+});
+
+test('explicit login in another tab can release a completed logout without deleting the new session', async () => {
+  const f = setup(); await f.flush();
+  await f.elements.get('authLogoutBtn').emit('click');
+  f.switchAccount(owners[1]); await f.flush(); assertPrivateDataGone(f);
+  f.values.delete(privacyKey); f.values.set(authKey, 'new-owner-auth');
+  f.emitWindow('storage', { key: privacyKey }); await f.flush();
+  assert.equal(f.context.movies.length, 1);
+  assert.equal(f.context.movies[0].id, 'synthetic-999');
+  assert.equal(f.values.get(authKey), 'new-owner-auth');
+});
+
+test('storage removal failure is reported without leaving movie data visible', async () => {
+  const f = setup(); await f.flush();
+  f.context.localStorage.removeItem = () => { throw Error('Synthetic storage failure'); };
+  await f.elements.get('authLogoutBtn').emit('click'); await f.flush();
+  assert.equal(f.context.movies.length, 0);
+  assert.equal(f.context.document.documentElement.dataset.authState, 'guest');
+  assert.match(f.elements.get('authMessage').textContent, /消去を確認できませんでした/);
+  assert.equal(f.elements.get('authRetryBtn').hidden, false);
 });

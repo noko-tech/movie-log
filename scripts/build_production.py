@@ -201,10 +201,10 @@ def render_password_login(source):
         }
 
 ''', include_end=False)
-    source = cut_between(source, '            if (signup) {', '          } finally {\n            setBusy(false);',
+    source = cut_between(source, '            if (signup) {', '          } finally {\n            manualSignInPending = false;\n            setBusy(false);',
                          '''            const { data, error } = await client.auth.signInWithPassword(credentials);
             if (error) throw error;
-            applySession(data.session);
+            acceptSignedInSession(data.session, loginVersion);
           } catch (error) {
             showMessage(errorText(error));
             failedInput = password;
