@@ -4,6 +4,7 @@ import argparse
 import base64
 import hashlib
 import json
+import importlib.util
 import os
 import re
 import shutil
@@ -435,13 +436,23 @@ def verify_output(output, files):
             raise pages.BuildError("Production output contains a special file")
 
 
-def build(source, output, config):
+def invitation_files(source, config, site_key):
+    module_path = Path(source) / "production-invite" / "build_candidate.py"
+    spec = importlib.util.spec_from_file_location("movie_log_invitation_builder", module_path)
+    if spec is None or spec.loader is None:
+        raise pages.BuildError("Invitation builder unavailable")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.build_invitation_files(source, config, site_key, sys.modules[__name__], pages)
+
+
+def build(source, output, config, site_key=None):
     source, output = Path(source).resolve(), Path(output)
     if output.is_symlink() or output.resolve() == source or source in output.resolve().parents:
         raise pages.BuildError("Use a production output directory outside the repository")
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise pages.BuildError("Production output must be new or empty; existing files are never overwritten")
-    files, ignored = public_files(source, config)
+    files, ignored = invitation_files(source, config, site_key) if site_key is not None else public_files(source, config)
     output.mkdir(parents=True, exist_ok=True)
     for name, data in files.items():
         target = output / name
@@ -466,15 +477,17 @@ def main(argv=None):
     settings.add_argument("--github-actions", action="store_true", help="Use only the pinned production Actions key")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--invite", action="store_true", help="Build the invitation candidate with a public Turnstile key")
     args = parser.parse_args(argv)
     try:
         config = load_actions_config() if args.github_actions else load_config(args.config)
+        site_key = os.environ.get("MOVIE_LOG_PRODUCTION_TURNSTILE_SITE_KEY", "") if args.invite else None
         if args.verify_only:
-            files, _ = public_files(args.source, config)
+            files, _ = invitation_files(args.source, config, site_key) if args.invite else public_files(args.source, config)
             verify_output(args.output, files)
         else:
-            files, _ = build(args.source, args.output, config)
-    except (pages.BuildError, OSError, UnicodeError):
+            files, _ = build(args.source, args.output, config, site_key)
+    except (pages.BuildError, OSError, UnicodeError, ImportError):
         print("Production build stopped: check confirmed public settings, source and empty output. Values suppressed.", file=sys.stderr)
         return 1
     print("Verified PRODUCTION artifact: " + str(len(files)) + " files; project " + PROJECT_REF + "; site " + SITE_URL)

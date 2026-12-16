@@ -15,7 +15,7 @@ const sdkEntry = require.resolve('@supabase/supabase-js', { paths: [process.env.
 const sdkFile = [path.join(path.dirname(sdkEntry), 'umd/supabase.js'), path.resolve(path.dirname(sdkEntry), '../umd/supabase.js')].find(fs.existsSync);
 assert(sdkFile);
 const user = n => ({ id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, aud: 'authenticated', role: 'authenticated',
-  email: `mock-${n}@example.invalid`, user_metadata: { full_name: `模擬ユーザー${n}` } });
+  email: `mock-${n}@example.invalid`, email_confirmed_at: '2026-01-01T00:00:00Z', user_metadata: { full_name: `模擬ユーザー${n}` } });
 const movie = n => ({ id: `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`, user_id: user(n).id,
   legacy_local_id: `mock-${n}`, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
   title: `模擬作品${n} ＡＢＣ ガンダム`, rating: 4, favorite: false, status: 'watched', tmdb_id: n,
