@@ -13,7 +13,7 @@ export function mountRecoveryUI({ container, recovery, onBack }) {
       <form id="passwordRecoveryVerify" hidden novalidate>
         <label for="passwordRecoveryVerifyEmail">メールアドレス</label>
         <input id="passwordRecoveryVerifyEmail" type="email" autocomplete="email" required>
-        <label for="passwordRecoveryCode">メールに届いた確認コード</label>
+        <label for="passwordRecoveryCode">メールに届いた8桁の確認コード</label>
         <input id="passwordRecoveryCode" inputmode="numeric" autocomplete="one-time-code" required>
         <button type="submit">コードを確認</button>
       </form>
@@ -47,6 +47,12 @@ export function mountRecoveryUI({ container, recovery, onBack }) {
     for (const button of container.querySelectorAll('form button')) button.disabled = value;
   }
   function clear() { password.value = ''; confirmation.value = ''; code.value = ''; }
+  function openVerification(address = '') {
+    request.hidden = true; haveCode.hidden = true; verify.hidden = false;
+    help.textContent = 'メールアドレスと8桁の確認コードを入力してください。';
+    if (address) verifyEmail.value = address;
+    (verifyEmail.value ? code : verifyEmail).focus();
+  }
   request.addEventListener('submit', async event => {
     event.preventDefault();
     if (busy) return;
@@ -57,12 +63,12 @@ export function mountRecoveryUI({ container, recovery, onBack }) {
       if (id !== generation) return;
       message.textContent = result === 'invalid' ? 'メールアドレスを確認してください。' : result === 'wait' ?
         'しばらく待ってからお試しください。' :
-        '該当するアカウントがある場合、再設定コードが送信されることがあります。メールをご確認ください。';
-      if (result === 'check-email') { request.hidden = true; haveCode.hidden = true; verify.hidden = false; verifyEmail.value = email.value; }
-    } catch { if (id === generation) message.textContent = '処理を確認できませんでした。時間をおいてお試しください。'; }
+        '受信箱と迷惑メールをご確認ください。再設定メールが届かない場合は、再送を繰り返さず管理者にお問い合わせください。';
+      if (result === 'check-email') openVerification(email.value.trim());
+    } catch { if (id === generation) message.textContent = '送信結果を確認できません。メールを確認し、届かない場合は再送を繰り返さず管理者にお問い合わせください。'; }
     finally { if (id === generation) pending(false); }
   });
-  haveCode.addEventListener('click', () => { request.hidden = true; haveCode.hidden = true; verify.hidden = false; help.textContent = 'メールアドレスと確認コードを入力してください。'; verifyEmail.focus(); });
+  haveCode.addEventListener('click', () => openVerification());
   verify.addEventListener('submit', async event => {
     event.preventDefault();
     if (busy) return;
@@ -109,7 +115,7 @@ export function mountRecoveryUI({ container, recovery, onBack }) {
     finally { button.disabled = false; pending(false); }
   });
   return {
-    openVerification() { request.hidden = true; haveCode.hidden = true; verify.hidden = false; help.textContent = 'メールアドレスと確認コードを入力してください。'; },
+    openVerification,
     async cancel() { generation++; clear(); pending(false); await recovery.cancel(); },
   };
 }

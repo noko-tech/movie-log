@@ -53,3 +53,60 @@ test('denied or lost completion response never reopens submission',async()=>{
     assert.deepEqual(calls,['check-completion','set-password']);
   }
 });
+
+test('completion works without static abort helpers or a controller', async () => {
+  const original = globalThis.AbortController;
+  const { any, timeout } = AbortSignal;
+  try {
+    AbortSignal.any = AbortSignal.timeout = undefined;
+    for (const supported of [true, false]) {
+      globalThis.AbortController = supported ? original : undefined;
+      const calls = [];
+      const client = createInviteCompletion(endpoint, async (_, options) => {
+        assert.equal(Boolean(options.signal), supported);
+        const { action } = JSON.parse(options.body);
+        calls.push(action);
+        return {ok:true, json:async () => ({status:action==='check-completion'?'verified':'done'})};
+      });
+      assert.equal((await client.verify('synthetic-bearer')).status, 'verified');
+      assert.equal((await client.setPassword(password, password)).status, 'done');
+      assert.deepEqual(calls, ['check-completion', 'set-password']);
+    }
+  } finally {
+    globalThis.AbortController = original;
+    Object.assign(AbortSignal, {any, timeout});
+  }
+});
+
+test('completion bounds verification and password response reads without a controller', async () => {
+  const original = globalThis.AbortController;
+  try {
+    globalThis.AbortController = undefined;
+    for (const stalledAction of ['check-completion', 'set-password']) {
+      let finishBody;
+      const calls = [];
+      const client = createInviteCompletion(endpoint, async (_, options) => {
+        const { action } = JSON.parse(options.body);
+        calls.push(action);
+        return {ok:true, json:() => action === stalledAction
+          ? new Promise(resolve => { finishBody = resolve; })
+          : Promise.resolve({status:'verified'})};
+      }, 25);
+      const verified = await client.verify('synthetic-bearer');
+      if (stalledAction === 'check-completion') {
+        assert.equal(verified.status, 'unknown');
+        finishBody({status:'verified'});
+        assert.equal((await client.setPassword(password, password)).status, 'invalid');
+        assert.deepEqual(calls, ['check-completion']);
+      } else {
+        assert.equal(verified.status, 'verified');
+        assert.equal((await client.setPassword(password, password)).status, 'unknown');
+        finishBody({status:'done'});
+        assert.equal((await client.setPassword(password, password)).status, 'invalid');
+        assert.deepEqual(calls, ['check-completion', 'set-password']);
+      }
+    }
+  } finally {
+    globalThis.AbortController = original;
+  }
+});

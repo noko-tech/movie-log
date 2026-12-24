@@ -170,3 +170,73 @@ test('production browser adapter sends no password and holds uncertain results',
   assert.equal((await send({email,inviteCode:signup.invite_code})).status,'unknown');
   assert.equal(calls,1);
 });
+
+test('production browser adapter works without static abort helpers or a controller', async () => {
+  const original = globalThis.AbortController;
+  const { any, timeout } = AbortSignal;
+  try {
+    AbortSignal.any = AbortSignal.timeout = undefined;
+    for (const supported of [true, false]) {
+      globalThis.AbortController = supported ? original : undefined;
+      let calls = 0;
+      const send = createProductionInvite({
+        projectUrl: project, locationOrigin: origin, getCaptchaToken: () => signup.captcha_token,
+        fetchImpl: async (_, options) => {
+          calls++;
+          assert.equal(Boolean(options.signal), supported);
+          return {status:202};
+        },
+      });
+      assert.equal((await send({email, inviteCode:signup.invite_code, signal:new original().signal})).status,
+        'check-email-if-eligible');
+      assert.equal(calls, 1);
+    }
+  } finally {
+    globalThis.AbortController = original;
+    Object.assign(AbortSignal, {any, timeout});
+  }
+});
+
+test('production browser adapter bounds the response body and never retries an uncertain submit', async () => {
+  const original = globalThis.AbortController;
+  let calls = 0;
+  let finishBody;
+  try {
+    globalThis.AbortController = undefined;
+    const send = createProductionInvite({
+      projectUrl: project, locationOrigin: origin, getCaptchaToken: () => signup.captcha_token, timeoutMs: 25,
+      fetchImpl: async () => {
+        calls++;
+        return {status:503, text:() => new Promise(resolve => { finishBody = resolve; })};
+      },
+    });
+    const input = {email, inviteCode:signup.invite_code};
+    const pending = send(input);
+    assert.equal((await send(input)).status, 'unknown');
+    assert.equal((await pending).status, 'unknown');
+    finishBody('unavailable');
+    assert.equal((await send(input)).status, 'unknown');
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.AbortController = original;
+  }
+});
+
+test('production browser adapter forwards a cancellation and holds the outcome', async () => {
+  const parent = new AbortController();
+  let calls = 0, requestSignal;
+  const send = createProductionInvite({
+    projectUrl: project, locationOrigin: origin, getCaptchaToken: () => signup.captcha_token,
+    fetchImpl: (_, options) => {
+      calls++;
+      requestSignal = options.signal;
+      parent.abort();
+      return new Promise(() => {});
+    },
+  });
+  const input = {email, inviteCode:signup.invite_code};
+  assert.equal((await send({...input, signal:parent.signal})).status, 'unknown');
+  assert.equal(requestSignal.aborted, true);
+  assert.equal((await send(input)).status, 'unknown');
+  assert.equal(calls, 1);
+});

@@ -1,3 +1,5 @@
+import { withInviteDeadline } from '../staging-managed/invite-completion.mjs';
+
 export function createProductionInvite({projectUrl, locationOrigin, getCaptchaToken, fetchImpl = fetch, timeoutMs = 32000}) {
   const project = 'https://saxbjwyjwshpsiiamoes.supabase.co';
   if (projectUrl !== project || locationOrigin !== 'https://noko-tech.github.io') throw Error('Production target mismatch');
@@ -13,17 +15,21 @@ export function createProductionInvite({projectUrl, locationOrigin, getCaptchaTo
     try {
       const token = await getCaptchaToken();
       if (!token || signal?.aborted) return {status:'invalid'};
-      const deadline = AbortSignal.timeout(timeoutMs);
-      const response = await fetchImpl(project + '/functions/v1/managed-invite', {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({email, invite_code:inviteCode, captcha_token:token}),
-        signal:signal ? AbortSignal.any([signal, deadline]) : deadline, redirect:'error', credentials:'omit',
-      });
-      if (response.status === 202) return {status:'check-email-if-eligible'};
-      if (response.status === 503 && (await response.text()).trim() === 'unavailable') return {status:'unavailable'};
-    } catch {}
-    finally { busy = false; inviteCode = ''; }
-    held = true;
-    return {status:'unknown'};
+      const result = await withInviteDeadline(async requestSignal => {
+        const response = await fetchImpl(project + '/functions/v1/managed-invite', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({email, invite_code:inviteCode, captcha_token:token}),
+          signal:requestSignal, redirect:'error', credentials:'omit',
+        });
+        if (response.status === 202) return {status:'check-email-if-eligible'};
+        if (response.status === 503 && (await response.text()).trim() === 'unavailable') return {status:'unavailable'};
+        return {status:'unknown'};
+      }, timeoutMs, signal);
+      held = result.status === 'unknown';
+      return result;
+    } catch {
+      held = true;
+      return {status:'unknown'};
+    } finally { busy = false; inviteCode = ''; }
   };
 }
