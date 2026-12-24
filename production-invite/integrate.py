@@ -43,22 +43,24 @@ def integrate(html, site_key):
             <div id="authRecoveryPanel" hidden></div>
             <p id="authMessage"''')
     signup = module('managed/client.mjs', ['createProductionInvite'])
+    signup = replace_once(signup, "import { withInviteDeadline } from '../staging-managed/invite-completion.mjs';",
+                          'const { withInviteDeadline } = completionComponents;')
     invitation = module('staging-managed/invite-ui.mjs', ['mountInviteUI'])
     invitation = replace_once(invitation, '// Mounted only by the opt-in STAGING builder, inside the existing Auth scope.',
                               '// Mounted inside the production Auth scope.')
     invitation = replace_once(invitation, "action: 'signup-ticket'", "action: 'managed-invite'")
     invitation = invitation.replace('createStagingInvite', 'createProductionInvite')
     invitation = replace_once(invitation, 'const result = await signup({ email: email.value, inviteCode: code.value });',
-                               'const result = await signup({ email: email.value, inviteCode: code.value, signal: controller.signal });')
+                               'const result = await signup({ email: email.value, inviteCode: code.value, signal: controller?.signal });')
     invitation = replace_once(invitation, "    invalid: '入力内容を確認してください。',",
                               "    invalid: '入力内容を確認してください。', unavailable: '現在、招待受付を停止しています。',")
-    completion = module('staging-managed/invite-completion.mjs', ['mountInviteCompletion'])
+    completion = module('staging-managed/invite-completion.mjs', ['mountInviteCompletion', 'withInviteDeadline'])
     recovery = module('client/recovery.mjs', ['createRecovery'])
     recovery_ui = module('client/recovery-ui.mjs', ['mountRecoveryUI'])
     script = '''
+        const completionComponents = COMPLETION;
         const signupComponents = SIGNUP;
         const inviteComponents = INVITATION;
-        const completionComponents = COMPLETION;
         const recoveryComponents = RECOVERY;
         const recoveryUiComponents = RECOVERY_UI;
         const confirmPassword = document.getElementById('authPasswordConfirm');
@@ -94,7 +96,11 @@ def integrate(html, site_key):
           recoveryPanel.hidden = true; form.hidden = authenticated;
           setInvitationMode(false); if (!authenticated) email.focus();
         }
-        switchInvite.addEventListener('click', () => { if (!busy) setInvitationMode(!invitationMode); });
+        switchInvite.addEventListener('click', () => {
+          if (busy) return;
+          setInvitationMode(!invitationMode);
+          (invitationMode ? document.getElementById('authInviteCode') : email).focus();
+        });
         document.getElementById('authRecover').addEventListener('click', () => {
           if (busy) return; setInvitationMode(false); form.hidden = true; recoveryPanel.hidden = false;
           recoveryUI = recoveryUiComponents.mountRecoveryUI({ container: recoveryPanel, recovery: recoveryAuth, onBack: backToLogin });

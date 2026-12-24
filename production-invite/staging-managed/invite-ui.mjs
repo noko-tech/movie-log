@@ -20,6 +20,7 @@ export function mountInviteUI({ form, email, password, confirmPassword, setBusy,
   let locked = false;
   let signup = null;
   let programReady = null;
+  const contact = '受信箱と迷惑メールを確認し、届かない場合や登録結果が不明な場合は、再申込みせず管理者にお問い合わせください。';
   const messages = {
     denied: '招待情報を確認できませんでした。コードの誤り・期限切れ・利用上限などの可能性があります。コードを共有した方にご確認ください。',
     failed: '通信を完了できませんでした。通信環境を確認し、自動操作の確認をやり直してください。',
@@ -78,7 +79,7 @@ export function mountInviteUI({ form, email, password, confirmPassword, setBusy,
   });
   cancel.addEventListener('click', () => {
     stop();
-    present('PLEASE CHECK', '送信の待機を終了しました。登録が完了している可能性があるため、再送せず受信メールをご確認ください。');
+    present('PLEASE CHECK', '送信の待機を終了しました。');
   });
   return {
     modeChanged(signupMode) {
@@ -92,7 +93,7 @@ export function mountInviteUI({ form, email, password, confirmPassword, setBusy,
       // Do not truncate input; the shared validator checks its exact value.
       password.removeAttribute('maxlength');
       password.title = mode ? '12文字以上・UTF-8で72バイト以内' : '';
-      if (mode) { void renderWidget(); if (locked) showMessage('登録結果の確認が必要です。メールを確認し、登録済みの場合はログインしてください。'); }
+      if (mode) { void renderWidget(); if (locked) showMessage(contact); }
       else { widgetEpoch++; if (widget !== null) { try { window.turnstile?.remove(widget); } catch {} widget = null; } }
     },
     sessionChanged() {
@@ -100,12 +101,13 @@ export function mountInviteUI({ form, email, password, confirmPassword, setBusy,
     },
     async submit() {
       if (pending) return;
-      if (locked) { showMessage('登録結果の確認が必要です。受信メールを確認し、登録済みの場合はログインしてください。'); return; }
+      if (locked) { showMessage(contact); return; }
       if (!email.value.trim() || email.validity.typeMismatch) { showMessage('メールアドレスの形式を確認してください。'); email.focus(); return; }
       if (!/^[A-Za-z0-9_-]{22,64}$/.test(code.value)) { showMessage('共有された招待コードを確認してください。'); code.focus(); return; }
       if (!token) { showMessage('自動操作の確認を完了してください。'); captchaBox.scrollIntoView({ block: 'center' }); return; }
       const epoch = ++generation;
-      controller = new AbortController(); pending = true; setBusy(true); showMessage(); cancel.hidden = false;
+      controller = typeof AbortController === 'function' ? new AbortController() : null;
+      pending = true; setBusy(true); showMessage(); cancel.hidden = false;
       try {
         signup ||= createStagingInvite({ projectUrl, locationOrigin: location.origin, getCaptchaToken: async () => token });
         const result = await signup({ email: email.value, inviteCode: code.value });
@@ -115,9 +117,9 @@ export function mountInviteUI({ form, email, password, confirmPassword, setBusy,
           present('CHECK YOUR EMAIL', '条件を満たす場合、招待メールが届きます。メール内のリンクを開き、パスワードを設定してください。');
         } else if (result.status === 'unknown' || result.status === 'configuration-error') {
           locked = true;
-          present('PLEASE CHECK', messages[result.status] || '登録結果を確認できません。自動再送はしていません。受信メールを確認し、登録済みの場合はログインしてください。');
+          present('PLEASE CHECK', messages[result.status] || '登録結果を確認できません。');
         } else showMessage(messages[result.status] || '登録を完了できませんでした。入力と通信環境を確認してください。');
-      } catch { locked = true; present('PLEASE CHECK', '登録結果を確認できません。再送せず、受信メールをご確認ください。'); }
+      } catch { locked = true; present('PLEASE CHECK', '登録結果を確認できません。'); }
       finally {
         if (epoch === generation) { pending = false; controller = null; setBusy(false); cancel.hidden = true; clearSecrets(); resetWidget(); }
       }

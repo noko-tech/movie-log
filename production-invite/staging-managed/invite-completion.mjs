@@ -1,15 +1,39 @@
 // The URL label routes the screen. Only the server can authorize completion.
-export function createInviteCompletion(endpoint, fetchImpl=fetch) {
+// Keep the deadline even if the browser cannot cancel the underlying request.
+export async function withInviteDeadline(run, timeoutMs, parent) {
+  if (parent?.aborted) throw Error('Invitation request interrupted');
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  let timer, stop;
+  const deadline = new Promise((_, reject) => {
+    stop = () => {
+      reject(Error('Invitation request interrupted'));
+      controller?.abort();
+    };
+    timer = setTimeout(stop, timeoutMs);
+  });
+  parent?.addEventListener('abort', stop, { once: true });
+  try {
+    return await Promise.race([deadline, run(controller?.signal)]);
+  } finally {
+    clearTimeout(timer);
+    parent?.removeEventListener('abort', stop);
+  }
+}
+
+export function createInviteCompletion(endpoint, fetchImpl=fetch, timeoutMs=32000) {
   let token='', busy=false, finished=false;
   const invalid=()=>({status:'invalid'});
   async function request(accessToken, payload, expected) {
     try {
-      const response=await fetchImpl(endpoint,{
-        method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+accessToken},
-        body:JSON.stringify(payload), redirect:'error', credentials:'omit', signal:AbortSignal.timeout(32000),
-      });
-      if (response.status===403) return invalid();
-      if (response.ok && (await response.json()).status===expected) return {status:expected};
+      return await withInviteDeadline(async signal => {
+        const response=await fetchImpl(endpoint,{
+          method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+accessToken},
+          body:JSON.stringify(payload), redirect:'error', credentials:'omit', signal,
+        });
+        if (response.status===403) return invalid();
+        if (response.ok && (await response.json()).status===expected) return {status:expected};
+        return {status:'unknown'};
+      }, timeoutMs);
     } catch {}
     return {status:'unknown'};
   }
@@ -64,23 +88,25 @@ export async function mountInviteCompletion({ endpoint, accessToken, form, openL
     status.textContent=check.status==='unknown'
       ? '招待の確認結果を取得できません。管理者にお問い合わせください。'
       : '招待を確認できません。管理者にお問い合わせください。';
-    login.hidden=false;return;
+    login.hidden=false;login.focus();return;
   }
   status.textContent='新しいパスワードを設定してください。12文字以上・UTF-8で72バイト以内です。';
   passwordForm.hidden=false;
+  password.focus();
   passwordForm.addEventListener('submit',async event=>{
     event.preventDefault();const button=passwordForm.querySelector('button');
     if (button.disabled) return;button.disabled=true;
     const result=await controller.setPassword(password.value,confirm.value);
     password.value='';confirm.value='';
     if (result.status==='invalid') {
-      status.textContent='入力または認証状態を確認してください。';button.disabled=false;return;
+      status.textContent='入力または認証状態を確認してください。';button.disabled=false;password.focus();return;
     }
     passwordForm.hidden=true;login.hidden=false;
     status.textContent=result.status==='done'
       ? '設定しました。ログイン画面からご利用ください。別のログイン状態がある場合は先に確認してください。'
       : result.status==='denied'
         ? '招待を確認できません。管理者にお問い合わせください。'
-        : '設定結果を確認できません。自動再送せず管理者にお問い合わせください。';
+        : '設定結果を確認できません。設定をやり直さず、管理者にお問い合わせください。';
+    login.focus();
   });
 }
