@@ -7236,6 +7236,36 @@
         }
       }
     </style>
+    <style>
+      /* 作品一覧の末尾に置くTMDB公式クレジット */
+      #listView .tmdb-credits {
+        position: relative;
+        margin-top: 1.5rem;
+        padding: 0.75rem 0 1rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+      }
+      #listView .tmdb-credits-content {
+        display: flex;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 8px;
+      }
+      #listView .tmdb-credits img {
+        display: block;
+        width: 34px;
+        height: auto;
+        flex: 0 0 34px;
+      }
+      #listView .tmdb-credits p {
+        margin: 0;
+        min-width: 0;
+        flex: 1 1 auto;
+        font-size: 11px;
+        line-height: 12px;
+        overflow-wrap: anywhere;
+      }
+    </style>
   </head>
   <body class="min-h-screen pb-24">
     <!-- ========== 認証画面 ========== -->
@@ -8177,6 +8207,13 @@
             「＋」から追加してみよう
           </p>
         </div>
+        <footer class="tmdb-credits" aria-label="TMDB credits">
+          <div class="tmdb-credits-content">
+            <!-- TMDB approved logo: https://www.themoviedb.org/about/logos-attribution -->
+            <img src="assets/tmdb-logo.svg" alt="TMDB（The Movie Database）公式ロゴ" width="185" height="133" loading="lazy" />
+            <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+          </div>
+        </footer>
       </main>
 
       <!-- FAB 追加ボタン -->

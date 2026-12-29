@@ -14,7 +14,8 @@
     "assets/profile-image.js",
     "assets/profile-image-processing.js",
     "assets/tailwind-3.4.17.js",
-    "assets/tailwind-LICENSE.txt"
+    "assets/tailwind-LICENSE.txt",
+    "assets/tmdb-logo.svg"
   ],
   "ignored_references": {
     "assets/watchtime-accent.png": "Deleted legacy mask. The mobile (max-width: 1023px) and desktop (min-width: 1024px) rules override it with watchtime-line2.png. Keep index.html unchanged; verify the effective masks and requests in the browser tests."

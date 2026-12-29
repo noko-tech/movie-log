@@ -36,6 +36,7 @@ PUBLIC_PATHS = {
     "assets/ヴィンテージ映画新聞コラージュ枠.png", "assets/profile-image.css",
     "assets/profile-image.js", "assets/profile-image-processing.js",
     "assets/tailwind-3.4.17.js", "assets/tailwind-LICENSE.txt",
+    "assets/tmdb-logo.svg",
 }
 REMOVED_BLOCKS = (
     ("JSON backup Supabase restore (explicit complete replacement only)", "JSON backup Supabase restore"),
